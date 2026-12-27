@@ -260,11 +260,13 @@ impl Conn {
         tls: Arc<ClientConfig>,
         alpn: Option<&'static [u8]>,
     ) -> Result<Self> {
-        let address = (server.host.as_str(), server.port);
-        let tcp = timeout(CONNECT_TIMEOUT, TcpStream::connect(address))
-            .await
-            .map_err(|_| offline(&server.host, "connect timed out"))?
-            .map_err(|e| offline(&server.host, e))?;
+        let tcp = timeout(
+            CONNECT_TIMEOUT,
+            hyperbox_net::proxy::connect(&server.host, server.port),
+        )
+        .await
+        .map_err(|_| offline(&server.host, "connect timed out"))?
+        .map_err(|e| offline(&server.host, e))?;
         let conn = Self {
             io: BufReader::new(Stream::Plain(tcp)),
             host: server.host.clone(),

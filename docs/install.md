@@ -10,6 +10,38 @@ To go back, set **Version** to **Stable**. Hyperbox downloads the stable version
 
 The setting is not in a Hyperbox that a package manager updates: nightly builds are only for a Hyperbox that updates itself. It is also not in 0.1.84 or older. There, download the file for your system from the [nightly release](https://github.com/daedlock/hyperbox/releases/tag/nightly) and install it over your normal Hyperbox.
 
+## Mail through a SOCKS5 proxy
+
+In **Settings → Advanced → Mail connection**, switch on **Use a SOCKS5 proxy**.
+Enter the proxy's IP address and port. For v2rayN, use its local SOCKS or mixed
+port, for example `127.0.0.1:10808`. An IPv6 address needs brackets, for example
+`[::1]:1080`. The proxy must accept connections without a username or password.
+Keep the original mail server names, ports and TLS settings.
+
+Quit Hyperbox completely, including the tray, and open it again. This applies
+the change to every account. Turning the switch off keeps the address for next time.
+
+Before the first account, you can save the same setting from a terminal.
+Replace `hyperbox` with the path to your AppImage if you run it directly.
+The command saves the setting and exits. Then start Hyperbox as usual.
+
+```sh
+hyperbox --set-mail-proxy 127.0.0.1:10808
+```
+
+To turn it off, run `hyperbox --set-mail-proxy off` with Hyperbox closed.
+
+IMAP, SMTP, provider APIs, calendar sync, account discovery and OAuth token
+requests use the proxy. TLS still checks the mail server. If the proxy refuses
+a connection, Hyperbox does not retry it directly. IMAP and SMTP connections
+to a numeric loopback address stay local for mail bridges.
+
+The proxy resolves server names. Hyperbox skips local MX, SRV, TXT and CNAME
+lookups for discovery, so you may need to enter your server settings by hand.
+The setting does not configure your browser, external images in messages,
+avatar lookups or software updates. If your provider opens a browser for
+sign-in, configure that browser separately.
+
 ## One line (Linux and macOS)
 
 ```sh

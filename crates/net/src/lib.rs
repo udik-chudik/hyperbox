@@ -16,6 +16,7 @@ pub mod fake;
 mod gate;
 pub mod http;
 mod limiter;
+pub mod proxy;
 pub mod public_host;
 mod upload;
 

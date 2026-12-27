@@ -206,6 +206,9 @@ Window {
         property int preparedPages: 2
         // When off, only downloaded mail appears in search results.
         property bool searchOnServer: true
+        // Read before the first sync on the next start. Keep the address while off.
+        property bool mailProxyEnabled: false
+        property string mailProxyAddress: "127.0.0.1:10808"
         // The message text in the person's own editor (TextEditorFlow): the switch, the command
         // (empty: $VISUAL, then $EDITOR), and whether every new message opens there first.
         property bool textEditor: false

@@ -208,7 +208,10 @@ fn start_once() -> std::result::Result<&'static Service, OpenFailure> {
     }
     let started = match MODE.get().cloned().unwrap_or(Mode::Demo) {
         Mode::Demo => Service::start(&Mode::Demo).expect("the demo mail service starts"),
-        mode @ Mode::Real { .. } => Service::open(&mode)?,
+        mode @ Mode::Real { .. } => {
+            crate::app_info::configure_mail_proxy();
+            Service::open(&mode)?
+        }
     };
     let service = SERVICE.get_or_init(|| started);
     // These need the service's final place.

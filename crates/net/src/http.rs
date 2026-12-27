@@ -134,6 +134,7 @@ pub struct Http {
 
 /// The one reqwest builder.
 pub struct Builder {
+    mail_proxy: bool,
     /// `None`: no timers at all.
     read_timeout: Option<Duration>,
     https_only: bool,
@@ -142,6 +143,7 @@ pub struct Builder {
 impl Http {
     pub fn builder() -> Builder {
         Builder {
+            mail_proxy: false,
             read_timeout: Some(READ_TIMEOUT),
             https_only: true,
         }
@@ -289,6 +291,13 @@ impl Http {
 }
 
 impl Builder {
+    /// Route provider traffic through the configured mail proxy. Other clients
+    /// of this transport (such as analytics) keep their own network settings.
+    pub fn mail_proxy(mut self) -> Self {
+        self.mail_proxy = true;
+        self
+    }
+
     /// No timers at all: for this crate's tests and a backend's own tests, which run a fake
     /// server under paused tokio time. The paused clock jumps to the next timer while the fake
     /// answers, so a timeout or a pool idle timer would cut every request.
@@ -317,6 +326,11 @@ impl Builder {
                 .use_rustls_tls()
                 .user_agent(format!("hyperbox/{}", hyperbox_core::version()))
                 .redirect(redirect);
+            let client = if self.mail_proxy {
+                crate::proxy::http(client).map_err(|message| Transport::Invalid(message.into()))?
+            } else {
+                client
+            };
             let client = if self.read_timeout.is_some() {
                 client.connect_timeout(CONNECT_TIMEOUT)
             } else {
@@ -672,6 +686,7 @@ mod tests {
     /// Posts `size` bytes with this read timeout.
     async fn post(url: Url, size: usize, limit: Duration) -> (Result<Answer, Transport>, Duration) {
         let builder = Builder {
+            mail_proxy: false,
             read_timeout: Some(limit),
             https_only: false,
         };

@@ -59,7 +59,8 @@ impl Permission {
 
 /// The HTTP client for an issuer's endpoints.
 pub(crate) fn http_client() -> Result<Client> {
-    Client::builder()
+    hyperbox_net::proxy::http(Client::builder())
+        .map_err(|message| Error::Invalid(message.into()))?
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(REQUEST_TIMEOUT)
         // The endpoints never redirect; a redirect must not carry the form elsewhere.

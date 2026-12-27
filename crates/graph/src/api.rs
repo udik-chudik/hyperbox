@@ -137,6 +137,7 @@ impl Api {
     ) -> Result<Self> {
         // A fake's local server has no TLS.
         let http = Http::builder()
+            .mail_proxy()
             .https_only(route.is_none())
             .build(Arc::clone(&limit.limiter), ErrorStatusHook(error::busy))
             .map_err(error::from_transport)?;
