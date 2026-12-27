@@ -20,6 +20,16 @@ fn main() {
     unsafe { hyperbox::memory::configure_heap() };
     hyperbox::platform::current().name_process();
     hyperbox_core::set_version(VERSION);
+    if std::env::args().nth(1).as_deref() == Some("--set-mail-proxy") {
+        let mut args = std::env::args().skip(2);
+        let address = args.next().filter(|_| args.next().is_none());
+        if let Err(message) = hyperbox::app_info::set_mail_proxy(address.as_deref()) {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+        println!("Mail proxy saved. Quit and reopen Hyperbox to apply the change.");
+        return;
+    }
     // `hyperbox mcp --key <key>`: an agent's MCP on stdio, relayed to the running Hyperbox. It
     // writes nothing to stdout but MCP, so it runs before the log starts.
     if std::env::args().nth(1).as_deref() == Some("mcp") {

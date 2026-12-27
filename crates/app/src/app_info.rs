@@ -7,6 +7,9 @@ pub mod qobject {
         type QString = cxx_qt_lib::QString;
         include!("cxx-qt-lib/qurl.h");
         type QUrl = cxx_qt_lib::QUrl;
+        include!("mail_proxy.h");
+        pub fn hyperbox_mail_proxy(file: &QString) -> QString;
+        pub fn hyperbox_save_mail_proxy(file: &QString, address: &QString) -> bool;
     }
 
     extern "RustQt" {
@@ -34,6 +37,10 @@ pub mod qobject {
         /// The folder of the log files and the crash and hang reports, as a person types it.
         #[qproperty(QString, logs_folder, READ, CONSTANT, cxx_name = "logsFolder")]
         type AppInfo = super::AppInfoRust;
+
+        #[qinvokable]
+        #[cxx_name = "validMailProxy"]
+        fn valid_mail_proxy(self: &AppInfo, address: &QString) -> bool;
     }
 }
 
@@ -48,6 +55,36 @@ pub struct AppInfoRust {
     settings_file: QUrl,
     report_url: QUrl,
     logs_folder: QString,
+}
+
+impl qobject::AppInfo {
+    fn valid_mail_proxy(&self, address: &QString) -> bool {
+        hyperbox_net::proxy::valid_endpoint(&address.to_string())
+    }
+}
+
+/// Read the route once, on the worker that opens the mail store.
+pub(crate) fn configure_mail_proxy() {
+    let file = hyperbox_core::profile::settings_file();
+    let address = qobject::hyperbox_mail_proxy(&QString::from(file.to_string_lossy().as_ref()));
+    hyperbox_net::proxy::configure(&address.to_string());
+}
+
+/// Set the persistent route before first-run setup can connect to a provider.
+pub fn set_mail_proxy(address: Option<&str>) -> Result<(), &'static str> {
+    let endpoint = match address {
+        Some("off") => "",
+        Some(value) if hyperbox_net::proxy::valid_endpoint(value) => value,
+        _ => return Err("Usage: hyperbox --set-mail-proxy <IP:PORT|off>"),
+    };
+    let file = hyperbox_core::profile::settings_file();
+    if !qobject::hyperbox_save_mail_proxy(
+        &QString::from(file.to_string_lossy().as_ref()),
+        &QString::from(endpoint),
+    ) {
+        return Err("Could not save the mail proxy in the settings file.");
+    }
+    Ok(())
 }
 
 impl Default for AppInfoRust {

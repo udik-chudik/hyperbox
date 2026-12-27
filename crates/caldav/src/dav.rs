@@ -172,6 +172,7 @@ impl Dav {
 
     pub(crate) fn new(net: Arc<dyn Net>, credentials: Credentials) -> Result<Self> {
         let http = Http::builder()
+            .mail_proxy()
             .https_only(!net.plain_http())
             .build(Arc::new(Limiter::new(BUDGET)), ErrorStatusHook(error::busy))
             .map_err(error::from_transport)?;

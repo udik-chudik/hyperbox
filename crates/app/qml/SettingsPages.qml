@@ -1889,7 +1889,7 @@ Item {
     Section {
         id: advancedPage
         title: qsTr("Advanced")
-        lede: qsTr("Choose how Hyperbox loads messages, searches mail and opens your text editor. Changes apply right away.")
+        lede: qsTr("Choose how Hyperbox connects to mail servers, loads messages, searches mail and opens your text editor.")
 
         SettingGroup {
             title: qsTr("Messages")
@@ -1923,6 +1923,44 @@ Item {
                         hideLabel: true
                         checked: root.advanced.searchOnServer
                         onToggled: root.advanced.searchOnServer = checked
+                    }
+                }
+            }
+        }
+        SettingGroup {
+            title: qsTr("Mail connection")
+            SettingCard {
+                SettingRow {
+                    title: qsTr("Use a SOCKS5 proxy")
+                    description: qsTr("Route all accounts through a proxy without a password. Quit and reopen Hyperbox to apply changes.")
+                    Switch {
+                        objectName: "mailProxySwitch"
+                        text: qsTr("Use a SOCKS5 proxy")
+                        hideLabel: true
+                        checked: root.advanced.mailProxyEnabled ?? false
+                        onToggled: root.advanced.mailProxyEnabled = checked
+                    }
+                }
+                SettingRow {
+                    visible: root.advanced.mailProxyEnabled ?? false
+                    title: qsTr("Proxy address")
+                    description: qsTr("Enter the IP address and port. If the proxy is down, mail stays offline.")
+                    TextField {
+                        id: proxyAddress
+                        objectName: "mailProxyAddress"
+                        Layout.preferredWidth: Theme.px(240)
+                        label: qsTr("Proxy address")
+                        hideLabel: true
+                        text: root.advanced.mailProxyAddress ?? ""
+                        placeholderText: qsTr("127.0.0.1:10808")
+                        error: AppInfo.validMailProxy(text) ? "" : qsTr("Invalid address. Change not saved.")
+                        Connections {
+                            target: proxyAddress.input
+                            function onEditingFinished() {
+                                if (AppInfo.validMailProxy(proxyAddress.text))
+                                    root.advanced.mailProxyAddress = proxyAddress.text
+                            }
+                        }
                     }
                 }
             }

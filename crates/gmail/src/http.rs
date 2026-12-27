@@ -27,14 +27,14 @@ const RAW_LIMIT: usize = 80 << 20;
 /// The builder of every client in this crate.
 #[cfg(not(test))]
 pub(crate) fn builder() -> Builder {
-    Http::builder()
+    Http::builder().mail_proxy()
 }
 
 /// This crate's own tests run a fake Google under paused tokio time, which jumps to the next
 /// timer while the fake answers.
 #[cfg(test)]
 pub(crate) fn builder() -> Builder {
-    Http::builder().without_timeouts()
+    Http::builder().mail_proxy().without_timeouts()
 }
 
 /// A base on this machine: only a test fake, which may use plain HTTP. Every other base gets

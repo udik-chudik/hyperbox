@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 log = "0.4"
 hyperbox-core.workspace = true
+hyperbox-net = { path = "../net" }
 base64 = "0.22"
 getrandom = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

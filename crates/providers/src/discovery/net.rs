@@ -55,7 +55,7 @@ pub struct Srv {
 /// The real network: the system resolver, `hyperbox-net`'s client (rustls, `https` only,
 /// same-origin redirects, no URL in error text) and TCP.
 pub struct SystemNet {
-    resolver: TokioResolver,
+    resolver: Option<TokioResolver>,
     http: Http,
     /// For [`Net::jmap`]: no redirect of its own, so each hop is checked.
     probe: reqwest::Client,
@@ -64,11 +64,19 @@ pub struct SystemNet {
 impl SystemNet {
     pub fn new() -> Option<Self> {
         Some(Self {
-            resolver: TokioResolver::builder_tokio().ok()?.build().ok()?,
+            // SOCKS5 has no MX, SRV, TXT or CNAME query. Continue with HTTPS
+            // discovery and port probes without exposing the domain to local DNS.
+            resolver: if hyperbox_net::proxy::enabled() {
+                None
+            } else {
+                Some(TokioResolver::builder_tokio().ok()?.build().ok()?)
+            },
             http: Http::builder()
+                .mail_proxy()
                 .build(Arc::new(Limiter::new(BUDGET)), ErrorStatusHook(never_busy))
                 .ok()?,
-            probe: reqwest::Client::builder()
+            probe: hyperbox_net::proxy::http(reqwest::Client::builder())
+                .ok()?
                 .use_rustls_tls()
                 .https_only(true)
                 .redirect(reqwest::redirect::Policy::none())
@@ -101,7 +109,10 @@ impl Net for SystemNet {
 
     fn mx<'a>(&'a self, domain: &'a str) -> BoxFuture<'a, Vec<String>> {
         Box::pin(async move {
-            let Ok(answer) = self.resolver.mx_lookup(format!("{domain}.")).await else {
+            let Some(resolver) = &self.resolver else {
+                return Vec::new();
+            };
+            let Ok(answer) = resolver.mx_lookup(format!("{domain}.")).await else {
                 return Vec::new();
             };
             let mut records: Vec<(u16, String)> = answer
@@ -119,7 +130,10 @@ impl Net for SystemNet {
 
     fn srv<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Vec<Srv>> {
         Box::pin(async move {
-            let Ok(answer) = self.resolver.srv_lookup(format!("{name}.")).await else {
+            let Some(resolver) = &self.resolver else {
+                return Vec::new();
+            };
+            let Ok(answer) = resolver.srv_lookup(format!("{name}.")).await else {
                 return Vec::new();
             };
             answer
@@ -140,7 +154,10 @@ impl Net for SystemNet {
 
     fn txt<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Vec<String>> {
         Box::pin(async move {
-            let Ok(answer) = self.resolver.txt_lookup(format!("{name}.")).await else {
+            let Some(resolver) = &self.resolver else {
+                return Vec::new();
+            };
+            let Ok(answer) = resolver.txt_lookup(format!("{name}.")).await else {
                 return Vec::new();
             };
             answer
@@ -161,11 +178,10 @@ impl Net for SystemNet {
 
     fn cname<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Vec<String>> {
         Box::pin(async move {
-            let Ok(answer) = self
-                .resolver
-                .lookup(format!("{name}."), RecordType::CNAME)
-                .await
-            else {
+            let Some(resolver) = &self.resolver else {
+                return Vec::new();
+            };
+            let Ok(answer) = resolver.lookup(format!("{name}."), RecordType::CNAME).await else {
                 return Vec::new();
             };
             answer
@@ -181,7 +197,7 @@ impl Net for SystemNet {
 
     fn reachable<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, bool> {
         // The ladder's time limit ends a connect that hangs.
-        Box::pin(async move { tokio::net::TcpStream::connect((host, port)).await.is_ok() })
+        Box::pin(async move { hyperbox_net::proxy::connect(host, port).await.is_ok() })
     }
 
     fn jmap<'a>(&'a self, url: &'a str) -> BoxFuture<'a, Option<String>> {
