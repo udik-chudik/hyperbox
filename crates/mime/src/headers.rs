@@ -71,6 +71,29 @@ pub fn values(raw: &[u8], name: &str) -> Vec<String> {
         .collect()
 }
 
+/// A stored sender name may still contain RFC 2047 words from an import.
+/// Decode only the name, never parse it as a mailbox or change its address.
+pub fn sender_display_name(value: &str) -> Option<String> {
+    let name = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return None;
+    }
+    if !name.contains("=?") || !name.contains("?=") {
+        return Some(name);
+    }
+    // Feed a single field value to the same decoder as incoming mail. It
+    // expects a terminating newline and joins consecutive encoded words.
+    let line = format!("{name}\n");
+    let parsed = mail_parser::parsers::MessageStream::new(line.as_bytes()).parse_unstructured();
+    if let Some(text) = parsed.as_text()
+        && !text.trim().is_empty()
+        && !text.contains(['\u{fffd}', '\r', '\n', '\0'])
+    {
+        return Some(text.split_whitespace().collect::<Vec<_>>().join(" "));
+    }
+    Some(name)
+}
+
 /// The Message-ID, without angle brackets.
 pub fn message_id(raw: &[u8]) -> Option<String> {
     let value = values(raw, "Message-ID").into_iter().next()?;
@@ -235,6 +258,25 @@ mod tests {
         "Bcc: this is the body\r\n",
     )
     .as_bytes();
+
+    #[test]
+    fn stored_sender_names_decode_without_becoming_header_fields() {
+        for (raw, expected) in [
+            ("=?iso-8859-5?b?sN3d0CC+4Nve0tA=?=", "Анна Орлова"),
+            (
+                "=?UTF-8?B?0JzQsNGA0LjRjw==?=\r\n\t=?UTF-8?Q?_Smith?=",
+                "Мария Smith",
+            ),
+            ("Support =?UTF-8?Q?=C3=89quipe?=", "Support Équipe"),
+            ("  Анна   Орлова  ", "Анна Орлова"),
+            ("普通话", "普通话"),
+            ("=?broken?=", "=?broken?="),
+            ("=?utf-8?Q?A=0D=0ABcc=3A_B?=", "=?utf-8?Q?A=0D=0ABcc=3A_B?="),
+        ] {
+            assert_eq!(sender_display_name(raw).as_deref(), Some(expected), "{raw}");
+        }
+        assert_eq!(sender_display_name("  "), None);
+    }
 
     #[test]
     fn finds_the_message_id_across_folded_lines() {

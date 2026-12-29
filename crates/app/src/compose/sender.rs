@@ -4,6 +4,7 @@
 //! (`signatures`, by lowercase address) in `settings`, because they are preferences.
 
 use hyperbox_core::contract::model::{Account, Address, Identity, MessageMeta};
+use hyperbox_mime::headers::sender_display_name;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -40,24 +41,19 @@ fn same(a: &str, b: &str) -> bool {
     a.trim().eq_ignore_ascii_case(b.trim())
 }
 
-fn clean_name(name: &str) -> Option<String> {
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    (!name.is_empty()).then_some(name)
-}
-
 /// The name shown with the Account's own address, if one is set.
 pub fn sender_name(account: &Account) -> Option<String> {
     account
         .settings
         .get(SENDER_NAME)
         .and_then(Value::as_str)
-        .and_then(clean_name)
+        .and_then(sender_display_name)
 }
 
 /// Sets (or, when empty, removes) the name of the Account's own address.
 pub fn set_sender_name(account: &mut Account, name: &str) {
     let settings = settings_object(account);
-    match clean_name(name) {
+    match sender_display_name(name) {
         Some(name) => settings.insert(SENDER_NAME.into(), Value::String(name)),
         None => settings.remove(SENDER_NAME),
     };
@@ -78,7 +74,7 @@ pub fn addresses(account: &Account) -> Vec<Address> {
     };
     std::iter::once(own)
         .chain(account.identities.iter().map(|i| Address {
-            name: i.address.name.as_deref().and_then(clean_name),
+            name: i.address.name.as_deref().and_then(sender_display_name),
             email: i.address.email.clone(),
         }))
         .collect()
@@ -293,7 +289,7 @@ pub fn save_identity(account: &mut Account, email: &str, name: &str) -> Result<(
     if same(email, &account.address) {
         return Err("This is the account’s own address.".into());
     }
-    let name = clean_name(name);
+    let name = sender_display_name(name);
     match account
         .identities
         .iter_mut()
@@ -429,6 +425,20 @@ mod tests {
             list_post: None,
             size: 0,
         }
+    }
+
+    #[test]
+    fn existing_encoded_names_are_readable_in_the_picker_and_on_send() {
+        let mut a = account();
+        a.settings[SENDER_NAME] = json!("=?iso-8859-5?b?sN3d0CC+4Nve0tA=?=");
+        a.identities[0].address.name = Some("=?UTF-8?Q?=C3=89quipe?=".into());
+        let picker = view(&a);
+        assert_eq!(picker[0]["name"], "Анна Орлова");
+        assert_eq!(picker[1]["name"], "Équipe");
+        assert_eq!(from(&a, None).name.as_deref(), Some("Анна Орлова"));
+        let alias = from(&a, Some("help@example.com"));
+        assert_eq!(alias.name.as_deref(), Some("Équipe"));
+        assert_eq!(alias.email, "Help@Example.com");
     }
 
     #[test]
